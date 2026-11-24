@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Memory captures and VM media are usually several GiB.
+*.dmp
+*.elf
+*.mem
+*.raw
+*.vmem
+*.qcow2
+*.iso
