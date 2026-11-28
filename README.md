@@ -9,11 +9,45 @@ The questions are whether a capture identifies the SSID, authentication keys, an
 | Path | Purpose |
 | --- | --- |
 | `src/windows/` | The actual plugin source |
+| `src/windows/wifi/` | The `windows.wifi.Keys` plugin package |
 | `references/volatility3/` | Upstream device-tree plugin for reading offline and the license for the copied files. |
-| `tests/fixtures/` | Small synthetic examples for future tests. |
+| `tests/unit/` | Unit tests, mirroring the plugin package |
+| `tests/fixtures/` | Synthetic pool blocks, registry keys and profile XML for the tests |
+| `docs/` | Research notes and findings |
 | `evidence/` | Ignored spot that you can just put whatever stuff in (a workspace essentially) |
 
 ## Vol3 starting files
 
 For now, we are using volatility 2.28.2.
+
+## Usage
+
+```bash
+vol -p src -f evidence/capture.elf windows.wifi.Keys
+```
+
+The output should be one line per Wi-Fi network. 
+The wifi network that was connected at the time of the memory dump will give the most information such as WPA2 PMK or potentially even a password in the case of WPA3.
+Saved wifi networks will still have some information such as SSID, but not all information. It might still be enough for some forensic analysis.
+
+All of the information that is output comes from the following:
+
+| Source | Provides |
+| --- | --- |
+| `nwifi.sys` pool (`wgmu` blocks) | WPA3 passphrase / WPA2 PMK, PMKID, SSID, BSSID, auth, cipher |
+| `NetworkList` registry | first and last connection (UTC), gateway MAC |
+| `WlanSvc` registry | WLAN profile GUID, creator SID |
+| Cached `WLANProfile` XML | SSID, auth, encryption |
+
+`Verified` is set for WPA2 when both the passphrase and PMK are recovered and PBKDF2 of the passphrase matches.
+
+See `docs/findings-dom.md` for more details
+
+## Tests
+
+```bash
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
 
