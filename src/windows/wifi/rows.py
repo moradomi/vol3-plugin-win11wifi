@@ -1,10 +1,16 @@
 import datetime
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 from volatility3.framework import renderers
 from volatility3.framework.renderers import format_hints
 
+from . import binary, dot11
+from .layouts.connection import ConnectionBlock
+from .layouts.key import KeyBlock
 from .model.network import Network
+from .profiles.parse import ProfileXml
+from .registry.network_list import NetworkListProfile
+from .registry.wlansvc import WlanSvcProfile
 
 COLUMNS = [
     ("SSID", str),
@@ -30,7 +36,7 @@ def row(network: Network) -> Tuple[Any, ...]:
     return tuple(
         _cell(value)
         for value in (
-            network.ssid.decode("utf-8", "backslashreplace") if network.ssid else None,
+            _ssid(network.ssid),
             network.bssid,
             network.auth,
             network.cipher,
@@ -48,6 +54,105 @@ def row(network: Network) -> Tuple[Any, ...]:
             ",".join(sorted(network.sources)),
         )
     )
+
+
+POOL_COLUMNS = [
+    ("Type", str),
+    ("Address", format_hints.Hex),
+    ("SSID", str),
+    ("BSSID", str),
+    ("Auth", str),
+    ("Cipher", str),
+    ("Passphrase", str),
+    ("PMK", str),
+    ("PMKID", str),
+]
+
+
+def connection_row(block: ConnectionBlock) -> Tuple[Any, ...]:
+    return _cells(
+        "connection",
+        format_hints.Hex(block.address),
+        _ssid(block.ssid),
+        binary.mac(block.bssid),
+        dot11.auth_name(block.auth),
+        dot11.cipher_name(block.cipher),
+        None,
+        None,
+        None,
+    )
+
+
+def key_row(block: KeyBlock) -> Tuple[Any, ...]:
+    return _cells(
+        "key",
+        format_hints.Hex(block.address),
+        None,
+        None,
+        dot11.auth_name(block.auth),
+        None,
+        block.passphrase,
+        block.pmk.hex() if block.pmk else None,
+        block.pmkid.hex() if block.pmkid else None,
+    )
+
+
+NETWORK_LIST_COLUMNS = [
+    ("ProfileName", str),
+    ("Created", datetime.datetime),
+    ("LastConnected", datetime.datetime),
+    ("GatewayMAC", str),
+    ("NetworkListProfile", str),
+]
+
+
+def network_list_row(profile: NetworkListProfile) -> Tuple[Any, ...]:
+    return _cells(
+        profile.name,
+        profile.created,
+        profile.last_connected,
+        profile.gateway_mac,
+        profile.guid,
+    )
+
+
+WLANSVC_COLUMNS = [
+    ("SSID", str),
+    ("LastHint", datetime.datetime),
+    ("Creator", str),
+    ("WlanProfile", str),
+    ("Interface", str),
+]
+
+
+def wlansvc_row(profile: WlanSvcProfile) -> Tuple[Any, ...]:
+    return _cells(
+        _ssid(profile.ssid),
+        profile.last_hint,
+        profile.creator_sid,
+        profile.profile_guid,
+        profile.interface_guid,
+    )
+
+
+PROFILE_COLUMNS = [
+    ("SSID", str),
+    ("Auth", str),
+    ("Encryption", str),
+    ("Copies", int),
+]
+
+
+def profile_row(profile: ProfileXml, copies: int) -> Tuple[Any, ...]:
+    return _cells(_ssid(profile.ssid), profile.auth, profile.encryption, copies)
+
+
+def _ssid(ssid: Optional[bytes]) -> Optional[str]:
+    return ssid.decode("utf-8", "backslashreplace") if ssid else None
+
+
+def _cells(*values: Any) -> Tuple[Any, ...]:
+    return tuple(_cell(value) for value in values)
 
 
 def _cell(value: Any) -> Any:
