@@ -18,10 +18,11 @@ or when you want to double check where something in the Keys output came from.
 """
 
 from collections import Counter
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from volatility3.framework import interfaces, renderers
 from volatility3.framework.configuration import requirements
+from volatility3.framework.layers import registry
 
 # This line has to come BEFORE the poolscanner import below.
 # If poolscanner gets imported first, Volatility 2.28.2 gets stuck in a loop of files
@@ -119,14 +120,8 @@ class NetworkList(interfaces.plugins.PluginInterface):
         return [_kernel_requirement(), _hivelist_requirement()]
 
     @classmethod
-    def list_profiles(
-        cls,
-        context: interfaces.context.ContextInterface,
-        config_path: str,
-        kernel_module_name: str,
-    ) -> List[NetworkListProfile]:
+    def list_profiles(cls, software: Optional[registry.RegistryHive]) -> List[NetworkListProfile]:
         """Returns the Wi-Fi networks listed under NetworkList in the SOFTWARE hive."""
-        software = hive.software(context, config_path, kernel_module_name)
         if software is None:  # the SOFTWARE hive wasn't in memory, so nothing to show
             return []
         return network_list.parse(
@@ -135,7 +130,9 @@ class NetworkList(interfaces.plugins.PluginInterface):
         )
 
     def _generator(self):
-        for profile in self.list_profiles(self.context, self.config_path, self.config["kernel"]):
+        for profile in self.list_profiles(
+            hive.software(self.context, self.config_path, self.config["kernel"])
+        ):
             yield 0, rows.network_list_row(profile)
 
     def run(self) -> renderers.TreeGrid:
@@ -153,20 +150,16 @@ class WlanSvc(interfaces.plugins.PluginInterface):
         return [_kernel_requirement(), _hivelist_requirement()]
 
     @classmethod
-    def list_profiles(
-        cls,
-        context: interfaces.context.ContextInterface,
-        config_path: str,
-        kernel_module_name: str,
-    ) -> List[WlanSvcProfile]:
+    def list_profiles(cls, software: Optional[registry.RegistryHive]) -> List[WlanSvcProfile]:
         """Returns the Wi-Fi profiles listed under WlanSvc in the SOFTWARE hive."""
-        software = hive.software(context, config_path, kernel_module_name)
         if software is None:  # the SOFTWARE hive wasn't in memory, so nothing to show
             return []
         return wlansvc.parse(hive.read_tree(software, wlansvc.INTERFACES))
 
     def _generator(self):
-        for profile in self.list_profiles(self.context, self.config_path, self.config["kernel"]):
+        for profile in self.list_profiles(
+            hive.software(self.context, self.config_path, self.config["kernel"])
+        ):
             yield 0, rows.wlansvc_row(profile)
 
     def run(self) -> renderers.TreeGrid:
@@ -238,12 +231,14 @@ class Keys(interfaces.plugins.PluginInterface):
 
         # Step 1: get results from each source using the smaller plugins.
         keys, connections = Pool.list_blocks(self.context, kernel)
+        # Look the SOFTWARE hive up once: a second lookup fails with "Layer already exists".
+        software = hive.software(self.context, self.config_path, kernel)
         # Step 2: correlate() matches everything up by SSID and fills in one Network per SSID.
         networks = correlate(
             keys=keys,
             connections=connections,
-            network_list=NetworkList.list_profiles(self.context, self.config_path, kernel),
-            wlansvc=WlanSvc.list_profiles(self.context, self.config_path, kernel),
+            network_list=NetworkList.list_profiles(software),
+            wlansvc=WlanSvc.list_profiles(software),
             profiles=Profiles.list_profiles(self.context, kernel),
         )
         # Step 3: turn each Network into an output row.
