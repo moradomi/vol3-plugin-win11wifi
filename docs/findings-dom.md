@@ -22,7 +22,7 @@ The networks are referred to as ZF3 and S25, but their information is on my lapt
 For simplicity purposes, we will just refer to these three dumps that were done in the same boot.
 
 | Dump | State |
-| --- | --- | --- |
+| --- | --- |
 | `baseline.elf` | Wi-Fi driver installed but nothing connected |
 | `baseline-connected.elf` | Connected to S25 (WPA3-SAE); ZF3 wifi saved |
 | `baseline-connected-zflip3.elf` | Connected to ZF3, hotspot set to WPA2 |
