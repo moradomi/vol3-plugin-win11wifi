@@ -1,7 +1,7 @@
+from datetime import datetime, timezone
+
 from volatility3.framework import renderers
 from volatility3.framework.renderers import format_hints
-
-from datetime import datetime, timezone
 
 from volatility3.plugins.windows.wifi import rows
 from volatility3.plugins.windows.wifi.dot11 import WPA2_PSK, WPA3_SAE
